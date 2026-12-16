@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CV tailor
 
-## Getting Started
+A personal Next.js app that tailors an existing CV to a job description using Vercel AI Gateway. Upload a PDF or DOCX, review the tailored text and identified gaps, edit, and download a Word document or print to PDF.
 
-First, run the development server:
+## Run locally
+
+Requires Node.js 24+.
+
+```bash
+npm install
+```
+
+Create `.env.local` yourself in the project root:
+
+```dotenv
+AI_GATEWAY_API_KEY=your-vercel-ai-gateway-key
+AI_GATEWAY_MODEL=google/gemini-2.5-flash
+```
+
+Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. Optionally change `AI_GATEWAY_MODEL` to an available Gateway model supporting structured output.
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. No Gemini-specific API key is needed. Ensure the Gateway account has model access and credits.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Connection troubleshooting
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app reports specific authentication, billing, model-access, and rate-limit errors without exposing provider payloads or your key.
 
-## Learn More
+- **Not configured:** set `AI_GATEWAY_API_KEY` in the project root's `.env.local` (not inside `src`) and restart `npm run dev`. A variable exported in another terminal is not inherited by an already-running server.
+- **Free-credit / credit-card restriction (HTTP 403):** the key is loaded and Gateway is reachable, but Vercel is blocking free-credit eligibility. Check billing and eligibility for the team that owns the key, or purchase Gateway credits. Replacing the environment variable does not fix an account restriction.
+- **Authentication (HTTP 401):** use a Vercel AI Gateway key, not a Gemini API key.
+- **Other access errors (HTTP 403):** check the key's model permissions and Gateway access policies.
+- **Credits (HTTP 402) or rate limits (HTTP 429):** check the team's credits, spending limits, and usage.
+- **Model not found (HTTP 404):** check `AI_GATEWAY_MODEL` uses an available `provider/model` ID with structured-output support.
 
-To learn more about Next.js, take a look at the following resources:
+See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-gateway/pricing). Account billing changes must be made in Vercel; the app cannot resolve them.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Behaviour and limits
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Accepts PDF and modern Word `.docx`, up to 3 MB; not legacy `.doc`.
+- PDFs must contain selectable text, be unencrypted, and have at most 20 pages. OCR is not included.
+- CV and job description are each limited to 30,000 characters; the job description needs at least 50.
+- The model can strengthen wording, reorganise content, and make reasonable interpretations of documented responsibilities. Interpretations must be flagged as "Assumption to review:" under "What changed". Concrete employment facts, qualifications, and skills must not be invented. Review and correct every assumption before applying.
+- The **Preview / Edit** switch changes between the formatted CV and its source editor. Markdown formatting (headings, bold, italic, lists, and links) is automatic, with no separate format setting. Switching views preserves edits.
+- Raw HTML is ignored, embedded images are shown as alt text only, and links are limited to HTTP(S), email, and telephone URLs.
+- **Save Word** downloads a formatted DOCX. **Save PDF** opens the browser's print dialogue: choose Save as PDF and disable browser headers and footers. Both use the formatted draft and include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
+- No database, file persistence, analytics, or browser storage. Reloading clears the current session. Uploads and extracted text are processed in server memory.
+- Processing requires explicit consent: CV text and job descriptions are sent through Vercel AI Gateway to the configured model provider. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
+- Application errors do not log document contents or full provider error payloads.
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This MVP is intended for personal, trusted use. Before exposing it publicly, add authentication, durable rate limits, spending controls, and isolated document parsing with CPU/memory/time limits. File-size limits alone do not prevent malicious compressed documents.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For Vercel, configure the same environment variables in the project settings and use a Node.js 24+ runtime. The generation endpoint has a 90-second maximum duration and a 75-second AI timeout. Hosting-plan request-size and duration limits still apply.
+
+## Validation
+
+```bash
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+Tests use a mocked AI provider; they do not send CVs to external services or spend credits. A live generation requires your own Gateway key.

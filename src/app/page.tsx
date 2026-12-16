@@ -1,69 +1,146 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import Markdown from "react-markdown";
+import { MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema, type TailoringResult } from "@/lib/contracts";
+import { safeCvUrl } from "@/lib/markdown";
 
 export default function Home() {
+  const [file, setFile] = useState<File | null>(null);
+  const [job, setJob] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [result, setResult] = useState<TailoringResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const resultRef = useRef<HTMLElement>(null);
+
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (!file) return setError("Choose your PDF or DOCX CV first.");
+    if (file.size > MAX_FILE_BYTES) return setError("Your CV must be 3 MB or smaller.");
+    setBusy(true);
+    const body = new FormData();
+    body.set("cv", file);
+    body.set("jobDescription", job);
+    body.set("consent", String(consent));
+    try {
+      const response = await fetch("/api/tailor", { method: "POST", body });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(`The server returned an unexpected response (HTTP ${response.status}). Check the server is running, then try again.`);
+      }
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Could not tailor your CV. Please try again.");
+      }
+      setResult(tailoringSchema.parse(await response.json()));
+      setEditing(false);
+      setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download() {
+    if (!result) return;
+    setDownloading(true);
+    setError("");
+    try {
+      const { createCvDocument } = await import("@/lib/document");
+      const blob = await createCvDocument(result.cv, "markdown");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "tailored-cv.docx";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Saving the Word document failed. Please try again or use Save PDF.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <div className="app-shell">
+      <main>
+        <section className="intro no-print">
+          <h1>CV tailor</h1>
+          <p>Upload your CV, paste a job description, and get a draft to review.</p>
+        </section>
+        <div className="workspace">
+          <section className="input-panel no-print" aria-labelledby="input-heading">
+            <h2 id="input-heading">Your inputs</h2>
+            <form onSubmit={generate}>
+              <label className="field-label" htmlFor="cv">CV</label>
+              <div className="file-field">
+                <input id="cv" name="cv" type="file" accept=".pdf,.docx" required disabled={busy}
+                  aria-label="Upload your CV as PDF or DOCX"
+                  aria-describedby="file-help"
+                  onChange={(event) => {
+                    setFile(event.target.files?.[0] ?? null);
+                    setResult(null);
+                    setError("");
+                  }} />
+              </div>
+              <p className="field-help" id="file-help">PDF or DOCX, up to 3 MB. Scanned PDFs need OCR first.</p>
+              <label className="field-label" htmlFor="job">Job description</label>
+              <textarea id="job" name="jobDescription" className="job-input" placeholder="Paste the responsibilities and requirements here."
+                value={job} onChange={(event) => { setJob(event.target.value); setResult(null); }}
+                minLength={50} maxLength={MAX_TEXT_LENGTH} required disabled={busy} />
+              <div className="field-footnote"><span>At least 50 characters</span><span>{job.length.toLocaleString()} / {MAX_TEXT_LENGTH.toLocaleString()}</span></div>
+              <label className="consent"><input type="checkbox" checked={consent} required disabled={busy} onChange={(event) => setConsent(event.target.checked)} />
+                <span>I agree to send my CV and this job description to Vercel AI Gateway and its model provider for tailoring.</span>
+              </label>
+              <button type="submit" className="primary-button" disabled={busy || !file || !consent || job.trim().length < 50}>
+                {busy ? "Tailoring..." : "Tailor my CV"}
+              </button>
+              {error && <div className="error-banner" role="alert">{error}</div>}
+            </form>
+          </section>
+          <section ref={resultRef} className="result-panel" aria-labelledby="result-heading" aria-busy={busy}>
+            <h2 id="result-heading" className="no-print">Your draft</h2>
+            {result ? (
+              <>
+                <div className="result-toolbar no-print">
+                  <div className="view-switch" role="group" aria-label="Draft view">
+                    <button type="button" aria-pressed={!editing} onClick={() => setEditing(false)}>Preview</button>
+                    <button type="button" aria-pressed={editing} onClick={() => setEditing(true)}>Edit</button>
+                  </div>
+                  <div className="export-actions">
+                    <button className="secondary-button" title="Choose Save as PDF in your browser's print dialog" onClick={() => window.print()}>Save PDF</button>
+                    <button className="secondary-button" onClick={download} disabled={downloading || result.cv.trim().length < 50}>{downloading ? "Saving..." : "Save Word"}</button>
+                  </div>
+                </div>
+                <p className="review-note no-print">Check the draft and any flagged assumptions before applying.</p>
+                {editing && <>
+                  <p id="markdown-help" className="markdown-help no-print">Formatting: # heading, **bold**, *italic*, - bullet. Switch to Preview to see the result.</p>
+                  <textarea aria-label="Edit your tailored CV" aria-describedby="markdown-help" className="cv-editor no-print" value={result.cv} maxLength={MAX_TEXT_LENGTH} onChange={(event) => setResult({ ...result, cv: event.target.value })} />
+                </>}
+                <article className={`cv-paper markdown-preview ${editing ? "print-only" : ""}`} aria-label="Tailored CV">
+                  <Markdown skipHtml urlTransform={safeCvUrl} components={{ img: ({ alt }) => <span>{alt}</span> }}>{result.cv}</Markdown>
+                </article>
+                <div className="feedback-grid no-print">
+                  <div><h3>What changed</h3><ul>{result.changes.map((change, index) => <li key={index}>{change}</li>)}</ul></div>
+                  <div><h3>Requirements not evidenced</h3>{result.gaps.length ? <ul>{result.gaps.map((gap, index) => <li key={index}>{gap}</li>)}</ul> : <p>No specific gaps were flagged. This is not a guarantee of suitability.</p>}</div>
+                </div>
+              </>
+            ) : (
+              <div className="empty-result" role="status" aria-live="polite">
+                <p>{busy ? "Working on your CV. This can take up to a minute." : "Your tailored CV will appear here."}</p>
+                {!busy && <p>You can edit it, download a Word document, or save a PDF from the print dialog.</p>}
+              </div>
+            )}
+          </section>
         </div>
       </main>
+      <footer className="no-print">Files aren&apos;t saved by this app. AI processing uses Vercel AI Gateway and its model provider.</footer>
     </div>
   );
 }
