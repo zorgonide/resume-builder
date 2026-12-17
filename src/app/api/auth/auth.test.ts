@@ -55,9 +55,13 @@ describe('shared app password', () => {
 
   it('accepts the browser origin when Vercel forwards an internal URL', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview');
-    const response = await login(new NextRequest('http://internal/api/auth/login', {
-      method: 'POST', headers: { host: 'cv.example', origin }, body: new URLSearchParams({ password }),
-    }));
+    const response = await login(
+      new NextRequest('http://internal/api/auth/login', {
+        method: 'POST',
+        headers: { host: 'cv.example', origin },
+        body: new URLSearchParams({ password }),
+      }),
+    );
     expect(response.headers.get('location')).toBe('/');
     expect(response.cookies.get(SESSION_COOKIE)?.secure).toBe(true);
   });
@@ -90,7 +94,10 @@ describe('shared app password', () => {
     expect(await authStatus(home(session.value))).toBe('unauthorized');
   });
 
-  it.each([['APP_PASSWORD', 'new-test-password'], ['SESSION_SECRET', 'b2'.repeat(32)]])('invalidates sessions when %s changes', async (variable, replacement) => {
+  it.each([
+    ['APP_PASSWORD', 'new-test-password'],
+    ['SESSION_SECRET', 'b2'.repeat(32)],
+  ])('invalidates sessions when %s changes', async (variable, replacement) => {
     const { session } = await signedIn();
     vi.stubEnv(variable, replacement);
     expect(await authStatus(home(session.value))).toBe('unauthorized');

@@ -30,8 +30,8 @@ export function authConfig() {
 
   const password = process.env.APP_PASSWORD;
   const secret = process.env.SESSION_SECRET;
-  if (!password?.trim() || Buffer.byteLength(password) > MAX_PASSWORD_BYTES ||
-      !secret || !/^[a-f0-9]{64}$/i.test(secret)) return { mode: 'unconfigured' } as const;
+  if (!password?.trim() || Buffer.byteLength(password) > MAX_PASSWORD_BYTES || !secret || !/^[a-f0-9]{64}$/i.test(secret))
+    return { mode: 'unconfigured' } as const;
 
   const passwordHash = digest(password);
   const key = createHmac('sha256', Buffer.from(secret, 'hex')).update('cv-tailor-session:').update(passwordHash).digest();
@@ -43,8 +43,7 @@ export function passwordMatches(password: string, passwordHash: Buffer) {
 }
 
 export function issueSession(key: Uint8Array) {
-  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setIssuedAt()
-    .setIssuer('cv-tailor').setExpirationTime(`${SESSION_SECONDS}s`).sign(key);
+  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setIssuer('cv-tailor').setExpirationTime(`${SESSION_SECONDS}s`).sign(key);
 }
 
 export async function authStatus(request: NextRequest) {

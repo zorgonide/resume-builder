@@ -6,8 +6,7 @@ const MAX_FORM_BYTES = MAX_PASSWORD_BYTES * 3 + 32;
 
 async function readPassword(request: NextRequest) {
   const type = request.headers.get('content-type')?.split(';', 1)[0].trim();
-  if (type !== 'application/x-www-form-urlencoded' ||
-      Number(request.headers.get('content-length')) > MAX_FORM_BYTES) return null;
+  if (type !== 'application/x-www-form-urlencoded' || Number(request.headers.get('content-length')) > MAX_FORM_BYTES) return null;
 
   const reader = request.body?.getReader();
   if (!reader) return null;
