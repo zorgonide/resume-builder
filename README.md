@@ -1,6 +1,6 @@
 # CV tailor
 
-A personal Next.js app that tailors an existing CV to a job description using Vercel AI Gateway. Upload a PDF or DOCX, review the tailored text and identified gaps, edit, and download a Word document or print to PDF.
+A personal Next.js app that tailors an existing CV to a job description using Vercel AI Gateway. Upload a PDF or DOCX, review the tailored text and identified gaps, edit, and download a Word document or PDF.
 
 ## Run locally
 
@@ -46,7 +46,7 @@ See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-ga
 - The model can strengthen wording, reorganise content, and make reasonable interpretations of documented responsibilities. Interpretations must be flagged as "Assumption to review:" under "What changed". Concrete employment facts, qualifications, and skills must not be invented. Review and correct every assumption before applying.
 - The **Preview / Edit** switch changes between the formatted CV and its source editor. Markdown formatting (headings, bold, italic, lists, and links) is automatic, with no separate format setting. Switching views preserves edits.
 - Raw HTML is ignored, embedded images are shown as alt text only, and links are limited to HTTP(S), email, and telephone URLs.
-- **Save Word** downloads a formatted DOCX. **Save PDF** opens the browser's print dialogue: choose Save as PDF and disable browser headers and footers. Both use the formatted draft and include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
+- **Save Word** and **Save PDF** download formatted files directly. Both include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
 - No database, file persistence, analytics, or browser storage. Reloading clears the current session. Uploads and extracted text are processed in server memory.
 - Submitting a CV sends its extracted text and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
 - Application errors do not log document contents or full provider error payloads.

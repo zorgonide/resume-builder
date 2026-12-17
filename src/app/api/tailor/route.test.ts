@@ -37,7 +37,7 @@ async function request(overrides: { job?: string; omitFile?: boolean } = {}) {
 
 beforeEach(() => {
   vi.stubEnv('AI_GATEWAY_API_KEY', 'test-placeholder-not-a-real-key');
-  vi.stubEnv('AI_GATEWAY_MODEL', '');
+  vi.stubEnv('AI_GATEWAY_MODEL', 'openai/test-model');
   mocks.model.mockReturnValue('test-model');
   mocks.gateway.mockReturnValue(mocks.model);
   mocks.generate.mockResolvedValue({ output });
@@ -76,7 +76,7 @@ describe('POST /api/tailor', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual(output);
     expect(mocks.gateway).toHaveBeenCalledWith({ apiKey: 'test-placeholder-not-a-real-key' });
-    expect(mocks.model).toHaveBeenCalledWith('google/gemini-2.5-flash');
+    expect(mocks.model).toHaveBeenCalledWith(process.env.AI_GATEWAY_MODEL);
     const options = mocks.generate.mock.calls[0][0];
     expect(JSON.parse(options.prompt).originalCv).toContain('Alex Example');
     expect(options.system).toContain('Never invent employers');

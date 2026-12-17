@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractCv } from "./extract";
 import { createCvDocument } from "./document";
+import { createCvPdf } from "./pdf";
 import { MAX_FILE_BYTES, MAX_TEXT_LENGTH } from "./contracts";
 import mammoth from "mammoth";
 
@@ -77,6 +78,18 @@ describe("CV extraction and export", () => {
 
   it("extracts a real text-based PDF", async () => {
     expect(await extractCv(pdfFile(cv.replaceAll("\n", " ")))).toContain("accessible React applications");
+  });
+
+  it("exports the edited Markdown as a selectable PDF across page breaks", async () => {
+    const entries = Array.from({ length: 60 }, (_, index) => `- Entry ${index}: Built accessible applications and maintained reliable APIs.`);
+    const draft = ['# Alex Example', '## Experience', '**Edited role** at *Café Example*', entries.join('\n'), '<script>untrusted()</script>'].join('\n\n');
+    const blob = await createCvPdf(draft);
+    expect(blob.type).toBe('application/pdf');
+    const extracted = await extractCv(new File([blob], 'cv.pdf'));
+    expect(extracted).toContain('Edited role at Café Example');
+    expect(extracted).toContain('Entry 59');
+    expect(extracted).not.toContain('**');
+    expect(extracted).not.toContain('untrusted()');
   });
 
   it("explains unreadable or scanned PDFs", async () => {

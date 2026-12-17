@@ -12,7 +12,7 @@ export default function Home() {
   const [job, setJob] = useState('');
   const [result, setResult] = useState<TailoringResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<'docx' | 'pdf' | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const resultRef = useRef<HTMLElement>(null);
@@ -49,25 +49,26 @@ export default function Home() {
     }
   }
 
-  async function download() {
+  async function download(format: 'docx' | 'pdf') {
     if (!result) return;
-    setDownloading(true);
+    setDownloading(format);
     setError('');
     try {
-      const { createCvDocument } = await import('@/lib/document');
-      const blob = await createCvDocument(result.cv, 'markdown');
+      const blob = format === 'pdf'
+        ? await (await import('@/lib/pdf')).createCvPdf(result.cv)
+        : await (await import('@/lib/document')).createCvDocument(result.cv, 'markdown');
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'tailored-cv.docx';
+      anchor.download = `AmmarKhurshidResume.${format}`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setError('Saving the Word document failed. Please try again or use Save PDF.');
+      setError(`Saving the ${format === 'pdf' ? 'PDF' : 'Word document'} failed. Please try again.`);
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   }
 
@@ -162,11 +163,11 @@ export default function Home() {
                     </button>
                   </div>
                   <div className='export-actions'>
-                    <button className='secondary-button' title="Choose Save as PDF in your browser's print dialog" onClick={() => window.print()}>
-                      Save PDF
+                    <button className='secondary-button' onClick={() => download('pdf')} disabled={downloading !== null || result.cv.trim().length < 50}>
+                      {downloading === 'pdf' ? 'Saving...' : 'Save PDF'}
                     </button>
-                    <button className='secondary-button' onClick={download} disabled={downloading || result.cv.trim().length < 50}>
-                      {downloading ? 'Saving...' : 'Save Word'}
+                    <button className='secondary-button' onClick={() => download('docx')} disabled={downloading !== null || result.cv.trim().length < 50}>
+                      {downloading === 'docx' ? 'Saving...' : 'Save Word'}
                     </button>
                   </div>
                 </div>
@@ -217,7 +218,7 @@ export default function Home() {
             ) : (
               <div className='empty-result' role='status' aria-live='polite'>
                 <p>{busy ? 'Working on your CV. This can take up to a minute.' : 'Your tailored CV will appear here.'}</p>
-                {!busy && <p>You can edit it, download a Word document, or save a PDF from the print dialog.</p>}
+                {!busy && <p>You can edit it or download it as a Word document or PDF.</p>}
               </div>
             )}
           </section>

@@ -17,6 +17,7 @@
     "mammoth": "latest",
     "mdast-util-from-markdown": "^2.0.2",
     "next": "16.5.2",
+    "pdfmake": "^0.3.16",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@types/mdast": "^4.0.4",
     "@types/node": "^24",
+    "@types/pdfmake": "^0.3.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
