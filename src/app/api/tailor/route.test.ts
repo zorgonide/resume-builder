@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCvDocument } from "@/lib/document";
 import { MAX_FILE_BYTES } from "@/lib/contracts";
 import { APICallError, RetryError } from "ai";
+import { NextRequest } from "next/server";
+import { authConfig, issueSession, SESSION_COOKIE } from "@/lib/auth";
+
+vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
   generate: vi.fn(),
@@ -28,7 +32,7 @@ async function request(overrides: { job?: string; omitFile?: boolean } = {}) {
   const form = new FormData();
   if (!overrides.omitFile) form.set("cv", new File([await createCvDocument(original)], "cv.docx"));
   form.set("jobDescription", overrides.job ?? "Looking for a React and Node.js engineer to build accessible applications. Kubernetes experience preferred.");
-  return new Request("http://localhost:3000/api/tailor", { method: "POST", body: form });
+  return new NextRequest("http://localhost:3000/api/tailor", { method: "POST", body: form });
 }
 
 beforeEach(() => {
@@ -44,6 +48,28 @@ afterEach(() => {
 });
 
 describe("POST /api/tailor", () => {
+  it("fails closed in production without auth configuration", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_PASSWORD", "");
+    expect((await POST(await request())).status).toBe(503);
+    expect(mocks.gateway).not.toHaveBeenCalled();
+  });
+
+  it("requires a valid session before reading production uploads", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_PASSWORD", "test-password");
+    vi.stubEnv("SESSION_SECRET", "a1".repeat(32));
+    const pending = await request();
+    expect((await POST(pending)).status).toBe(401);
+    expect(pending.bodyUsed).toBe(false);
+    expect(mocks.gateway).not.toHaveBeenCalled();
+
+    const config = authConfig();
+    if (config.mode !== "required") throw new Error("Missing test auth configuration");
+    pending.cookies.set(SESSION_COOKIE, await issueSession(config.key));
+    expect((await POST(pending)).status).toBe(200);
+  });
+
   it("accepts a CV and job description without a consent field and returns validated output", async () => {
     const response = await POST(await request());
     expect(response.status).toBe(200);
@@ -92,7 +118,7 @@ describe("POST /api/tailor", () => {
   it("rejects a streamed oversized body even without Content-Length", async () => {
     const form = new FormData();
     form.set("cv", new File([new Uint8Array(MAX_FILE_BYTES + 128_001)], "cv.docx"));
-    const req = new Request("http://localhost:3000/api/tailor", { method: "POST", body: form });
+    const req = new NextRequest("http://localhost:3000/api/tailor", { method: "POST", body: form });
     expect(req.headers.has("content-length")).toBe(false);
     expect((await POST(req)).status).toBe(413);
     expect(mocks.generate).not.toHaveBeenCalled();

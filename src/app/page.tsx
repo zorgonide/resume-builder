@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import Markdown from "react-markdown";
 import { MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema, type TailoringResult } from "@/lib/contracts";
 import { safeCvUrl } from "@/lib/markdown";
 
 export default function Home() {
+  const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState("");
   const [result, setResult] = useState<TailoringResult | null>(null);
@@ -26,6 +28,10 @@ export default function Home() {
     body.set("jobDescription", job);
     try {
       const response = await fetch("/api/tailor", { method: "POST", body });
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error(`The server returned an unexpected response (HTTP ${response.status}). Check the server is running, then try again.`);
       }
@@ -71,6 +77,11 @@ export default function Home() {
         <section className="intro no-print">
           <h1>CV tailor</h1>
           <p>Upload your CV, paste a job description, and get a draft to review.</p>
+          {process.env.NODE_ENV === "production" && (
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" className="secondary-button">Sign out</button>
+            </form>
+          )}
         </section>
         <div className="workspace">
           <section className="input-panel no-print" aria-labelledby="input-heading">

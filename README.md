@@ -53,9 +53,17 @@ See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-ga
 
 ## Deployment
 
-This MVP is intended for personal, trusted use. Before exposing it publicly, add authentication, durable rate limits, spending controls, and isolated document parsing with CPU/memory/time limits. File-size limits alone do not prevent malicious compressed documents.
+This MVP is intended for personal, trusted use. Production uses a shared password, not individual accounts or durable rate limiting. Use a strong random password, configure Vercel Firewall rate limits for `/api/auth/login` and `/api/tailor` where available, and set AI Gateway spending limits. Do not offer this as a public upload service without isolated document parsing and resource limits.
 
-For Vercel, configure the same environment variables in the project settings and use a Node.js 24+ runtime. The generation endpoint has a 90-second maximum duration and a 75-second AI timeout. Hosting-plan request-size and duration limits still apply.
+For Vercel, use a Node.js 24+ runtime and set these server-side environment variables in **Project Settings → Environment Variables** for both **Production** and **Preview**:
+
+- `APP_PASSWORD`: a strong random password for signing in. Generate one with a password manager.
+- `SESSION_SECRET`: a separate 32-byte random secret in hex. Generate it with `openssl rand -hex 32`.
+- `AI_GATEWAY_API_KEY` and, optionally, `AI_GATEWAY_MODEL`: the same Gateway settings used locally.
+
+Do not use a `NEXT_PUBLIC_` prefix. Redeploy after adding or changing the variables. Missing authentication configuration blocks access in production; ordinary local `npm run dev` remains open. Production sessions expire after eight hours. Signing out clears the current browser's cookie; to invalidate all sessions, rotate the password or session secret and redeploy. Protect or remove any older public deployments created before the password gate was added.
+
+The generation endpoint has a 90-second maximum duration and a 75-second AI timeout. Hosting-plan request-size and duration limits still apply.
 
 ## Validation
 

@@ -10,6 +10,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 h1 { font-size: 26px; font-weight: 650; letter-spacing: -.5px; margin: 0 0 8px; }
 .intro p, footer, .field-help, .field-footnote, .empty-result { color: var(--muted); }
 .intro p { margin: 0; }
+.intro form { margin-top: 12px; }
+.login-panel { max-width: 360px; }
+.password-input { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 4px; background: white; color: var(--ink); }
 .workspace { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 36px; align-items: start; }
 h2 { font-size: 16px; font-weight: 600; margin: 0 0 24px; }
 .field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }

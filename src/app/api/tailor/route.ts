@@ -1,4 +1,6 @@
 import { generateText, createGateway, Output } from 'ai';
+import type { NextRequest } from 'next/server';
+import { authStatus, isSameOrigin } from '@/lib/auth';
 import { InputError, MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema } from '@/lib/contracts';
 import { extractCv } from '@/lib/extract';
 import { gatewayFailure } from '@/lib/gateway-error';
@@ -44,11 +46,13 @@ async function readForm(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const headers = { 'Cache-Control': 'no-store' };
   try {
-    const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin) throw new InputError('Cross-site requests are not allowed.', 403);
+    const access = await authStatus(request);
+    if (access === 'unconfigured') return Response.json({ error: 'App access is not configured.' }, { status: 503, headers });
+    if (access === 'unauthorized') return Response.json({ error: 'Sign in to tailor your CV.' }, { status: 401, headers });
+    if (request.headers.has('origin') && !isSameOrigin(request)) throw new InputError('Cross-site requests are not allowed.', 403);
     const form = await readForm(request);
     const file = form.get('cv');
     const job = form.get('jobDescription');
