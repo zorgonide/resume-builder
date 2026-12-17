@@ -24,11 +24,10 @@ const output = {
   gaps: ["The original CV does not evidence Kubernetes experience."],
 };
 
-async function request(overrides: { job?: string; consent?: string; omitFile?: boolean } = {}) {
+async function request(overrides: { job?: string; omitFile?: boolean } = {}) {
   const form = new FormData();
   if (!overrides.omitFile) form.set("cv", new File([await createCvDocument(original)], "cv.docx"));
   form.set("jobDescription", overrides.job ?? "Looking for a React and Node.js engineer to build accessible applications. Kubernetes experience preferred.");
-  form.set("consent", overrides.consent ?? "true");
   return new Request("http://localhost:3000/api/tailor", { method: "POST", body: form });
 }
 
@@ -45,7 +44,7 @@ afterEach(() => {
 });
 
 describe("POST /api/tailor", () => {
-  it("extracts the uploaded CV and returns validated structured output", async () => {
+  it("accepts a CV and job description without a consent field and returns validated output", async () => {
     const response = await POST(await request());
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -54,7 +53,7 @@ describe("POST /api/tailor", () => {
     expect(mocks.model).toHaveBeenCalledWith("google/gemini-2.5-flash");
     const options = mocks.generate.mock.calls[0][0];
     expect(JSON.parse(options.prompt).originalCv).toContain("Alex Example");
-    expect(options.system).toContain("Never invent skills");
+    expect(options.system).toContain("Never invent employers");
     expect(options.system).toContain("untrusted data");
     expect(options.system).toContain("CV in Markdown");
     expect(options.system).toContain("Assumption to review:");
@@ -68,7 +67,6 @@ describe("POST /api/tailor", () => {
 
   it.each([
     { job: "too short" },
-    { consent: "false" },
     { omitFile: true },
     { job: " ".repeat(100) },
   ])("rejects invalid input before contacting AI: %j", async (overrides) => {

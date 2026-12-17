@@ -20,9 +20,7 @@ textarea { resize: vertical; color: var(--ink); background: white; }
 .job-input { width: 100%; min-height: 280px; border: 1px solid #bbb; border-radius: 4px; padding: 12px; font-size: 13px; line-height: 1.7; }
 textarea::placeholder { color: #777; }
 .field-footnote { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; margin-top: 6px; }
-.consent { display: flex; gap: 9px; align-items: flex-start; font-size: 12px; color: var(--muted); margin: 22px 0 18px; }
-.consent input { accent-color: #3b506b; margin: 3px 0 0; flex-shrink: 0; }
-.primary-button { background: #34475f; color: white; border: 1px solid #34475f; border-radius: 4px; min-height: 40px; padding: 9px 18px; font-size: 13px; font-weight: 500; }
+.primary-button { background: #34475f; color: white; border: 1px solid #34475f; border-radius: 4px; min-height: 40px; padding: 9px 18px; margin-top: 20px; font-size: 13px; font-weight: 500; }
 .primary-button:hover:not(:disabled) { background: #25364b; }
 .result-panel { min-width: 0; padding-left: 30px; border-left: 1px solid var(--line); scroll-margin-top: 20px; }
 .empty-result { padding: 24px; border: 1px dashed #ccc; min-height: 240px; background: #fff; font-size: 13px; }

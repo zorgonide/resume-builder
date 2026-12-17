@@ -48,7 +48,7 @@ See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-ga
 - Raw HTML is ignored, embedded images are shown as alt text only, and links are limited to HTTP(S), email, and telephone URLs.
 - **Save Word** downloads a formatted DOCX. **Save PDF** opens the browser's print dialogue: choose Save as PDF and disable browser headers and footers. Both use the formatted draft and include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
 - No database, file persistence, analytics, or browser storage. Reloading clears the current session. Uploads and extracted text are processed in server memory.
-- Processing requires explicit consent: CV text and job descriptions are sent through Vercel AI Gateway to the configured model provider. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
+- Submitting a CV sends its extracted text and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
 - Application errors do not log document contents or full provider error payloads.
 
 ## Deployment

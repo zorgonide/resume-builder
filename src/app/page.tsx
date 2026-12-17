@@ -8,7 +8,6 @@ import { safeCvUrl } from "@/lib/markdown";
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState("");
-  const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<TailoringResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -25,7 +24,6 @@ export default function Home() {
     const body = new FormData();
     body.set("cv", file);
     body.set("jobDescription", job);
-    body.set("consent", String(consent));
     try {
       const response = await fetch("/api/tailor", { method: "POST", body });
       if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -95,10 +93,7 @@ export default function Home() {
                 value={job} onChange={(event) => { setJob(event.target.value); setResult(null); }}
                 minLength={50} maxLength={MAX_TEXT_LENGTH} required disabled={busy} />
               <div className="field-footnote"><span>At least 50 characters</span><span>{job.length.toLocaleString()} / {MAX_TEXT_LENGTH.toLocaleString()}</span></div>
-              <label className="consent"><input type="checkbox" checked={consent} required disabled={busy} onChange={(event) => setConsent(event.target.checked)} />
-                <span>I agree to send my CV and this job description to Vercel AI Gateway and its model provider for tailoring.</span>
-              </label>
-              <button type="submit" className="primary-button" disabled={busy || !file || !consent || job.trim().length < 50}>
+              <button type="submit" className="primary-button" disabled={busy || !file || job.trim().length < 50}>
                 {busy ? "Tailoring..." : "Tailor my CV"}
               </button>
               {error && <div className="error-banner" role="alert">{error}</div>}
