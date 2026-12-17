@@ -54,9 +54,10 @@ export default function Home() {
     setDownloading(format);
     setError('');
     try {
-      const blob = format === 'pdf'
-        ? await (await import('@/lib/pdf')).createCvPdf(result.cv)
-        : await (await import('@/lib/document')).createCvDocument(result.cv, 'markdown');
+      const blob =
+        format === 'pdf'
+          ? await (await import('@/lib/pdf')).createCvPdf(result.cv)
+          : await (await import('@/lib/document')).createCvDocument(result.cv, 'markdown');
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
