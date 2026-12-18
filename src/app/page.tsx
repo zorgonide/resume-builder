@@ -3,28 +3,34 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Markdown from 'react-markdown';
-import { MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema, type TailoringResult } from '@/lib/contracts';
+import { MAX_CONTEXT_FILES, MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema, type TailoringResult } from '@/lib/contracts';
 import { safeCvUrl } from '@/lib/markdown';
 
 export default function Home() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const [contextFiles, setContextFiles] = useState<File[]>([]);
   const [job, setJob] = useState('');
   const [result, setResult] = useState<TailoringResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState<'docx' | 'pdf' | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const resultRef = useRef<HTMLElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     if (!file) return setError('Choose your PDF or DOCX CV first.');
-    if (file.size > MAX_FILE_BYTES) return setError('Your CV must be 3 MB or smaller.');
+    if (contextFiles.reduce((total, entry) => total + entry.size, file.size) > MAX_FILE_BYTES) {
+      return setError('All files combined must be 3 MB or smaller.');
+    }
     setBusy(true);
     const body = new FormData();
     body.set('cv', file);
+    for (const entry of contextFiles) body.append('context', entry);
     body.set('jobDescription', job);
     try {
       const response = await fetch('/api/tailor', { method: 'POST', body });
@@ -41,11 +47,25 @@ export default function Home() {
       }
       setResult(tailoringSchema.parse(await response.json()));
       setEditing(false);
+      setCopyStatus('');
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyMessage() {
+    const field = messageRef.current;
+    if (!field?.value.trim()) return;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      setCopyStatus('Copied to clipboard.');
+    } catch {
+      field.focus();
+      field.select();
+      setCopyStatus('Clipboard access is unavailable. Copy the selected text manually.');
     }
   }
 
@@ -112,8 +132,69 @@ export default function Home() {
                 />
               </div>
               <p className='field-help' id='file-help'>
-                PDF or DOCX, up to 3 MB. Scanned PDFs need OCR first.
+                PDF or DOCX. Scanned PDFs need OCR first.
               </p>
+              <label className='field-label' htmlFor='context-files'>
+                Supporting documents (optional)
+              </label>
+              <div className='file-field'>
+                <input
+                  id='context-files'
+                  type='file'
+                  accept='.pdf,.docx'
+                  multiple
+                  disabled={busy || contextFiles.length >= MAX_CONTEXT_FILES}
+                  aria-describedby='context-help'
+                  onChange={(event) => {
+                    const selected = Array.from(event.target.files ?? []);
+                    event.target.value = '';
+                    if (!selected.length) return;
+                    const nextFiles = [...contextFiles];
+                    for (const entry of selected) {
+                      if (
+                        !nextFiles.some(
+                          (previous) => previous.name === entry.name && previous.size === entry.size && previous.lastModified === entry.lastModified,
+                        )
+                      ) {
+                        nextFiles.push(entry);
+                      }
+                    }
+                    if (nextFiles.length > MAX_CONTEXT_FILES) return setError(`Choose up to ${MAX_CONTEXT_FILES} context files.`);
+                    if (nextFiles.some((entry) => !/\.(pdf|docx)$/i.test(entry.name))) return setError('Choose PDF or DOCX files for additional context.');
+                    if (nextFiles.reduce((total, entry) => total + entry.size, file?.size ?? 0) > MAX_FILE_BYTES) {
+                      return setError('All files combined must be 3 MB or smaller.');
+                    }
+                    setContextFiles(nextFiles);
+                    setResult(null);
+                    setError('');
+                  }}
+                />
+              </div>
+              <p className='field-help' id='context-help'>
+                Up to {MAX_CONTEXT_FILES} additional PDF or DOCX files. 3 MB total including your CV.
+              </p>
+              {contextFiles.length > 0 && (
+                <ul className='context-files' aria-label='Attached supporting documents'>
+                  {contextFiles.map((entry, index) => (
+                    <li key={`${entry.name}:${entry.size}:${entry.lastModified}`}>
+                      <span>{entry.name}</span>
+                      <button
+                        type='button'
+                        className='secondary-button'
+                        disabled={busy}
+                        aria-label={`Remove ${entry.name}`}
+                        onClick={() => {
+                          setContextFiles(contextFiles.filter((_, position) => position !== index));
+                          setResult(null);
+                          setError('');
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <label className='field-label' htmlFor='job'>
                 Job description
               </label>
@@ -154,6 +235,29 @@ export default function Home() {
             </h2>
             {result ? (
               <>
+                <section className='hiring-message no-print' aria-labelledby='hiring-message-heading'>
+                  <label id='hiring-message-heading' className='field-label' htmlFor='hiring-message'>
+                    Message to the hiring team
+                  </label>
+                  <textarea
+                    id='hiring-message'
+                    ref={messageRef}
+                    className='job-input hiring-message-input'
+                    value={result.hiringMessage}
+                    onChange={(event) => {
+                      setResult({ ...result, hiringMessage: event.target.value });
+                      setCopyStatus('');
+                    }}
+                  />
+                  <div className='hiring-message-actions'>
+                    <button type='button' className='secondary-button' onClick={copyMessage} disabled={!result.hiringMessage.trim()}>
+                      Copy message
+                    </button>
+                    <span className='field-help' role='status'>
+                      {copyStatus}
+                    </span>
+                  </div>
+                </section>
                 <div className='result-toolbar no-print'>
                   <div className='view-switch' role='group' aria-label='Draft view'>
                     <button type='button' aria-pressed={!editing} onClick={() => setEditing(false)}>
@@ -219,13 +323,15 @@ export default function Home() {
             ) : (
               <div className='empty-result' role='status' aria-live='polite'>
                 <p>{busy ? 'Working on your CV. This can take up to a minute.' : 'Your tailored CV will appear here.'}</p>
-                {!busy && <p>You can edit it or download it as a Word document or PDF.</p>}
+                {!busy && <p>You can edit and download your CV, and copy a message for the hiring team.</p>}
               </div>
             )}
           </section>
         </div>
       </main>
-      <footer className='no-print'>Files aren&apos;t saved by this app. AI processing uses Vercel AI Gateway and its model provider.</footer>
+      <footer className='no-print'>
+        Files aren&apos;t saved by this app. Extracted document text and the job description are sent through Vercel AI Gateway to its model provider.
+      </footer>
     </div>
   );
 }

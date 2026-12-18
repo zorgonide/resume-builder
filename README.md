@@ -15,9 +15,15 @@ Create `.env.local` yourself in the project root:
 ```dotenv
 AI_GATEWAY_API_KEY=your-vercel-ai-gateway-key
 AI_GATEWAY_MODEL=google/gemini-2.5-flash
+# Optional contact details for the generated CV
+CV_EMAIL=you@example.com
+CV_GITHUB_URL=https://github.com/your-username
+CV_LINKEDIN_URL=https://www.linkedin.com/in/your-profile/
 ```
 
 Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. Optionally change `AI_GATEWAY_MODEL` to an available Gateway model supporting structured output.
+
+Replace the example contact values with your own, or omit any of the three settings. Each configured value replaces the corresponding contact detail from the uploaded CV; unset fields keep the original CV details. Set these server-side only on deployments intended for that candidate.
 
 ```bash
 npm run dev
@@ -40,15 +46,16 @@ See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-ga
 
 ## Behaviour and limits
 
-- Accepts PDF and modern Word `.docx`, up to 3 MB; not legacy `.doc`.
+- Upload one primary CV and optionally up to five supporting PDF or `.docx` documents, such as project notes or a portfolio. All uploaded files combined must be 3 MB or smaller. Legacy `.doc` is not supported. The primary CV remains authoritative where documents conflict.
 - PDFs must contain selectable text, be unencrypted, and have at most 20 pages. OCR is not included.
-- CV and job description are each limited to 30,000 characters; the job description needs at least 50.
+- The CV, the job description, and the combined extracted supporting text are each limited to 30,000 characters. The job description needs at least 50.
 - The model can strengthen wording, reorganise content, and make reasonable interpretations of documented responsibilities. Interpretations must be flagged as "Assumption to review:" under "What changed". Concrete employment facts, qualifications, and skills must not be invented. Review and correct every assumption before applying.
 - The **Preview / Edit** switch changes between the formatted CV and its source editor. Markdown formatting (headings, bold, italic, lists, and links) is automatic, with no separate format setting. Switching views preserves edits.
 - Raw HTML is ignored, embedded images are shown as alt text only, and links are limited to HTTP(S), email, and telephone URLs.
+- **Message to the hiring team** is a role-specific draft generated alongside the CV. Review or edit it, then use **Copy message** to paste it into your application. It is not included in the CV downloads.
 - **Save Word** and **Save PDF** download formatted files directly. Both include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
 - No database, file persistence, analytics, or browser storage. Reloading clears the current session. Uploads and extracted text are processed in server memory.
-- Submitting a CV sends its extracted text and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
+- Submitting sends the extracted text of your CV and supporting documents, the supporting filenames, any configured CV contact details, and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
 - Application errors do not log document contents or full provider error payloads.
 
 ## Deployment
@@ -60,6 +67,7 @@ For Vercel, use a Node.js 24+ runtime and set these server-side environment vari
 - `APP_PASSWORD`: a strong random password for signing in. Generate one with a password manager.
 - `SESSION_SECRET`: a separate 32-byte random secret in hex. Generate it with `openssl rand -hex 32`.
 - `AI_GATEWAY_API_KEY` and, optionally, `AI_GATEWAY_MODEL`: the same Gateway settings used locally.
+- `CV_EMAIL`, `CV_GITHUB_URL`, and `CV_LINKEDIN_URL`: optional contact details for the generated CV, as above.
 
 Do not use a `NEXT_PUBLIC_` prefix. Redeploy after adding or changing the variables. Missing authentication configuration blocks access in production; ordinary local `npm run dev` remains open. Production sessions expire after eight hours. Signing out clears the current browser's cookie; to invalidate all sessions, rotate the password or session secret and redeploy. Protect or remove any older public deployments created before the password gate was added.
 

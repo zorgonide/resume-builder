@@ -296,6 +296,45 @@ textarea::placeholder {
 .print-only {
   display: none;
 }
+.context-files {
+  list-style: none;
+  padding: 0;
+  margin: -12px 0 24px;
+}
+.context-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.context-files span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.context-files button {
+  flex-shrink: 0;
+}
+.hiring-message {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.hiring-message-input {
+  display: block;
+  min-height: 180px;
+}
+.hiring-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.hiring-message-actions .field-help {
+  margin: 0;
+}
 .feedback-grid {
   display: grid;
   gap: 20px;

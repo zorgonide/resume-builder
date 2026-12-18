@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCvDocument } from '@/lib/document';
-import { MAX_FILE_BYTES } from '@/lib/contracts';
+import { MAX_CONTEXT_FILES, MAX_FILE_BYTES } from '@/lib/contracts';
 import { APICallError, RetryError } from 'ai';
 import { NextRequest } from 'next/server';
 import { authConfig, issueSession, SESSION_COOKIE } from '@/lib/auth';
@@ -24,13 +24,15 @@ import { POST } from './route';
 const original = 'Alex Example\nSoftware Engineer\nBuilt accessible React applications and maintained Node.js APIs.';
 const output = {
   cv: `${original}\nSKILLS\nReact, Node.js`,
+  hiringMessage: "Hi, I'm Alex. I've built accessible React apps and maintained Node.js APIs. I'd welcome the chance to discuss how I could help your team.",
   changes: ['Prioritised relevant application development experience.'],
   gaps: ['The original CV does not evidence Kubernetes experience.'],
 };
 
-async function request(overrides: { job?: string; omitFile?: boolean } = {}) {
+async function request(overrides: { job?: string; omitFile?: boolean; context?: (File | string)[] } = {}) {
   const form = new FormData();
   if (!overrides.omitFile) form.set('cv', new File([await createCvDocument(original)], 'cv.docx'));
+  for (const entry of overrides.context ?? []) form.append('context', entry);
   form.set('jobDescription', overrides.job ?? 'Looking for a React and Node.js engineer to build accessible applications. Kubernetes experience preferred.');
   return new NextRequest('http://localhost:3000/api/tailor', { method: 'POST', body: form });
 }
@@ -38,6 +40,9 @@ async function request(overrides: { job?: string; omitFile?: boolean } = {}) {
 beforeEach(() => {
   vi.stubEnv('AI_GATEWAY_API_KEY', 'test-placeholder-not-a-real-key');
   vi.stubEnv('AI_GATEWAY_MODEL', 'openai/test-model');
+  vi.stubEnv('CV_EMAIL', undefined);
+  vi.stubEnv('CV_GITHUB_URL', undefined);
+  vi.stubEnv('CV_LINKEDIN_URL', undefined);
   mocks.model.mockReturnValue('test-model');
   mocks.gateway.mockReturnValue(mocks.model);
   mocks.generate.mockResolvedValue({ output });
@@ -79,10 +84,51 @@ describe('POST /api/tailor', () => {
     expect(mocks.model).toHaveBeenCalledWith(process.env.AI_GATEWAY_MODEL);
     const options = mocks.generate.mock.calls[0][0];
     expect(JSON.parse(options.prompt).originalCv).toContain('Alex Example');
+    expect(JSON.parse(options.prompt).configuredContact).toEqual({});
     expect(options.system).toContain('Never invent employers');
     expect(options.system).toContain('untrusted data');
     expect(options.system).toContain('CV in Markdown');
     expect(options.system).toContain('Assumption to review:');
+  });
+
+  it('passes optional contact settings to the model as trimmed values', async () => {
+    vi.stubEnv('CV_EMAIL', ' alex@example.com ');
+    vi.stubEnv('CV_GITHUB_URL', ' https://github.com/alex-example ');
+    vi.stubEnv('CV_LINKEDIN_URL', ' https://www.linkedin.com/in/alex-example/ ');
+    expect((await POST(await request())).status).toBe(200);
+    expect(JSON.parse(mocks.generate.mock.calls[0][0].prompt).configuredContact).toEqual({
+      email: 'alex@example.com',
+      githubUrl: 'https://github.com/alex-example',
+      linkedinUrl: 'https://www.linkedin.com/in/alex-example/',
+    });
+  });
+
+  it('includes multiple context documents separately from the original CV', async () => {
+    const notes = 'Project notes: Documented accessibility audits and keyboard navigation improvements.';
+    const portfolio = 'Portfolio: Built an internal design system with reusable React components.';
+    const context = [new File([await createCvDocument(notes)], 'notes.docx'), new File([await createCvDocument(portfolio)], 'portfolio.docx')];
+    expect((await POST(await request({ context }))).status).toBe(200);
+    expect(JSON.parse(mocks.generate.mock.calls[0][0].prompt)).toMatchObject({
+      originalCv: original.replaceAll('\n', '\n\n'),
+      supportingDocuments: [
+        { name: 'notes.docx', text: notes },
+        { name: 'portfolio.docx', text: portfolio },
+      ],
+    });
+  });
+
+  it('rejects too many context files, malformed entries, and unsupported files before AI', async () => {
+    const unsupported = new File(['notes'], 'notes.txt');
+    for (const context of [Array<File>(MAX_CONTEXT_FILES + 1).fill(unsupported), ['not a file'], [unsupported]]) {
+      expect((await POST(await request({ context }))).status).toBe(400);
+    }
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('rejects context files that exceed the combined upload limit', async () => {
+    const context = [new File([new Uint8Array(MAX_FILE_BYTES)], 'big.docx')];
+    expect((await POST(await request({ context }))).status).toBe(413);
+    expect(mocks.generate).not.toHaveBeenCalled();
   });
 
   it('uses the configured Gateway model', async () => {
@@ -113,7 +159,7 @@ describe('POST /api/tailor', () => {
 
   it('rejects a streamed oversized body even without Content-Length', async () => {
     const form = new FormData();
-    form.set('cv', new File([new Uint8Array(MAX_FILE_BYTES + 128_001)], 'cv.docx'));
+    form.set('cv', new File([new Uint8Array(MAX_FILE_BYTES + 256_001)], 'cv.docx'));
     const req = new NextRequest('http://localhost:3000/api/tailor', { method: 'POST', body: form });
     expect(req.headers.has('content-length')).toBe(false);
     expect((await POST(req)).status).toBe(413);
