@@ -1,15 +1,56 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Markdown from 'react-markdown';
 import { MAX_CONTEXT_FILES, MAX_FILE_BYTES, MAX_TEXT_LENGTH, tailoringSchema, type TailoringResult } from '@/lib/contracts';
 import { safeCvUrl } from '@/lib/markdown';
 
+const CONTACT_STORAGE_KEY = 'cv-tailor-contact-v1';
+const CONTACT_STORAGE_EVENT = 'cv-tailor-contact-change';
+const EMPTY_CONTACT = { email: '', githubUrl: '', linkedinUrl: '' };
+
+type ContactDetails = typeof EMPTY_CONTACT;
+
+function parseContact(value: string): ContactDetails {
+  try {
+    const saved: unknown = JSON.parse(value || 'null');
+    if (!saved || typeof saved !== 'object') return EMPTY_CONTACT;
+    const values = saved as Record<string, unknown>;
+    return {
+      email: typeof values.email === 'string' ? values.email : '',
+      githubUrl: typeof values.githubUrl === 'string' ? values.githubUrl : '',
+      linkedinUrl: typeof values.linkedinUrl === 'string' ? values.linkedinUrl : '',
+    };
+  } catch {
+    return EMPTY_CONTACT;
+  }
+}
+
+function subscribeToContact(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener(CONTACT_STORAGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener(CONTACT_STORAGE_EVENT, onStoreChange);
+  };
+}
+
+function contactSnapshot() {
+  try {
+    return localStorage.getItem(CONTACT_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export default function Home() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [contextFiles, setContextFiles] = useState<File[]>([]);
+  const [fallbackContact, setFallbackContact] = useState<ContactDetails | null>(null);
+  const savedContact = useSyncExternalStore(subscribeToContact, contactSnapshot, () => '');
+  const contact = fallbackContact ?? parseContact(savedContact);
   const [job, setJob] = useState('');
   const [result, setResult] = useState<TailoringResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,6 +60,17 @@ export default function Home() {
   const [copyStatus, setCopyStatus] = useState('');
   const resultRef = useRef<HTMLElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+
+  function updateContact(field: keyof ContactDetails, value: string) {
+    const nextContact = { ...contact, [field]: value };
+    setFallbackContact(null);
+    try {
+      localStorage.setItem(CONTACT_STORAGE_KEY, JSON.stringify(nextContact));
+      window.dispatchEvent(new Event(CONTACT_STORAGE_EVENT));
+    } catch {
+      setFallbackContact(nextContact);
+    }
+  }
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +83,9 @@ export default function Home() {
     const body = new FormData();
     body.set('cv', file);
     for (const entry of contextFiles) body.append('context', entry);
+    if (contact.email.trim()) body.set('email', contact.email.trim());
+    if (contact.githubUrl.trim()) body.set('githubUrl', contact.githubUrl.trim());
+    if (contact.linkedinUrl.trim()) body.set('linkedinUrl', contact.linkedinUrl.trim());
     body.set('jobDescription', job);
     try {
       const response = await fetch('/api/tailor', { method: 'POST', body });
@@ -134,6 +189,58 @@ export default function Home() {
               <p className='field-help' id='file-help'>
                 PDF or DOCX. Scanned PDFs need OCR first.
               </p>
+              <div className='contact-fields' aria-labelledby='contact-heading'>
+                <h3 id='contact-heading' className='field-label'>
+                  Contact details (optional)
+                </h3>
+                <p className='field-help'>Saved only in this browser and used to update the CV header.</p>
+                <label className='field-label' htmlFor='email'>
+                  Email
+                </label>
+                <input
+                  id='email'
+                  name='email'
+                  className='text-input'
+                  type='email'
+                  autoComplete='email'
+                  maxLength={2048}
+                  value={contact.email}
+                  disabled={busy}
+                  onChange={(event) => updateContact('email', event.target.value)}
+                />
+                <label className='field-label' htmlFor='github-url'>
+                  GitHub URL
+                </label>
+                <input
+                  id='github-url'
+                  name='githubUrl'
+                  className='text-input'
+                  type='url'
+                  autoComplete='url'
+                  inputMode='url'
+                  maxLength={2048}
+                  placeholder='https://github.com/username'
+                  value={contact.githubUrl}
+                  disabled={busy}
+                  onChange={(event) => updateContact('githubUrl', event.target.value)}
+                />
+                <label className='field-label' htmlFor='linkedin-url'>
+                  LinkedIn URL
+                </label>
+                <input
+                  id='linkedin-url'
+                  name='linkedinUrl'
+                  className='text-input'
+                  type='url'
+                  autoComplete='url'
+                  inputMode='url'
+                  maxLength={2048}
+                  placeholder='https://www.linkedin.com/in/username'
+                  value={contact.linkedinUrl}
+                  disabled={busy}
+                  onChange={(event) => updateContact('linkedinUrl', event.target.value)}
+                />
+              </div>
               <label className='field-label' htmlFor='context-files'>
                 Supporting documents (optional)
               </label>

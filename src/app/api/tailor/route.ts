@@ -53,6 +53,13 @@ async function readForm(request: Request) {
   }
 }
 
+function readOptionalContact(form: FormData, name: string) {
+  const value = form.get(name);
+  if (value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.trim().length > 2048) throw new InputError('Contact details must be 2,048 characters or fewer.');
+  return value.trim() || undefined;
+}
+
 async function extractContext(files: File[]) {
   const documents: { name: string; text: string }[] = [];
   let length = 0;
@@ -97,9 +104,9 @@ export async function POST(request: NextRequest) {
     const cv = await extractCv(file);
     const supportingDocuments = await extractContext(context);
     const configuredContact = {
-      email: process.env.CV_EMAIL?.trim() || undefined,
-      githubUrl: process.env.CV_GITHUB_URL?.trim() || undefined,
-      linkedinUrl: process.env.CV_LINKEDIN_URL?.trim() || undefined,
+      email: readOptionalContact(form, 'email'),
+      githubUrl: readOptionalContact(form, 'githubUrl'),
+      linkedinUrl: readOptionalContact(form, 'linkedinUrl'),
     };
     const gateway = createGateway({ apiKey });
     const { output } = await generateText({

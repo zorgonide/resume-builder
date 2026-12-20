@@ -15,15 +15,9 @@ Create `.env.local` yourself in the project root:
 ```dotenv
 AI_GATEWAY_API_KEY=your-vercel-ai-gateway-key
 AI_GATEWAY_MODEL=google/gemini-2.5-flash
-# Optional contact details for the generated CV
-CV_EMAIL=you@example.com
-CV_GITHUB_URL=https://github.com/your-username
-CV_LINKEDIN_URL=https://www.linkedin.com/in/your-profile/
 ```
 
-Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. Optionally change `AI_GATEWAY_MODEL` to an available Gateway model supporting structured output.
-
-Replace the example contact values with your own, or omit any of the three settings. Each configured value replaces the corresponding contact detail from the uploaded CV; unset fields keep the original CV details. Set these server-side only on deployments intended for that candidate.
+Keep the key server-side; never prefix it with `NEXT_PUBLIC_`. Optionally change `AI_GATEWAY_MODEL` to an available Gateway model supporting structured output. Enter optional email, GitHub, and LinkedIn details in the page; each supplied value replaces the corresponding contact detail from the uploaded CV, while blank fields keep the original CV details.
 
 ```bash
 npm run dev
@@ -54,8 +48,8 @@ See [Vercel's Gateway pricing and credit guidance](https://vercel.com/docs/ai-ga
 - Raw HTML is ignored, embedded images are shown as alt text only, and links are limited to HTTP(S), email, and telephone URLs.
 - **Message to the hiring team** is a role-specific draft generated alongside the CV. Review or edit it, then use **Copy message** to paste it into your application. It is not included in the CV downloads.
 - **Save Word** and **Save PDF** download formatted files directly. Both include your latest edits, even when saving from Edit view. Original uploaded layouts are not preserved.
-- No database, file persistence, analytics, or browser storage. Reloading clears the current session. Uploads and extracted text are processed in server memory.
-- Submitting sends the extracted text of your CV and supporting documents, the supporting filenames, any configured CV contact details, and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
+- Email, GitHub, and LinkedIn contact details are saved in this browser's local storage so they remain available after a reload. Clear this site's browser data to remove them. CV files, extracted text, and the current draft are not persisted; uploads and extracted text are processed in server memory.
+- Submitting sends the extracted text of your CV and supporting documents, the supporting filenames, any contact details entered on the page, and the job description through Vercel AI Gateway to the configured model provider; there is no separate consent checkbox. Their own retention policies apply; review those policies before sending personal data. Only upload documents you have permission to process.
 - Application errors do not log document contents or full provider error payloads.
 
 ## Deployment
@@ -67,9 +61,8 @@ For Vercel, use a Node.js 24+ runtime and set these server-side environment vari
 - `APP_PASSWORD`: a strong random password for signing in. Generate one with a password manager.
 - `SESSION_SECRET`: a separate 32-byte random secret in hex. Generate it with `openssl rand -hex 32`.
 - `AI_GATEWAY_API_KEY` and, optionally, `AI_GATEWAY_MODEL`: the same Gateway settings used locally.
-- `CV_EMAIL`, `CV_GITHUB_URL`, and `CV_LINKEDIN_URL`: optional contact details for the generated CV, as above.
 
-Do not use a `NEXT_PUBLIC_` prefix. Redeploy after adding or changing the variables. Missing authentication configuration blocks access in production; ordinary local `npm run dev` remains open. Production sessions expire after eight hours. Signing out clears the current browser's cookie; to invalidate all sessions, rotate the password or session secret and redeploy. Protect or remove any older public deployments created before the password gate was added.
+Do not use a `NEXT_PUBLIC_` prefix. Contact details are entered in the browser and are not deployment-wide configuration. Redeploy after adding or changing the variables. Missing authentication configuration blocks access in production; ordinary local `npm run dev` remains open. Production sessions expire after eight hours. Signing out clears the current browser's cookie; to invalidate all sessions, rotate the password or session secret and redeploy. Protect or remove any older public deployments created before the password gate was added.
 
 The generation endpoint has a 90-second maximum duration and a 75-second AI timeout. Hosting-plan request-size and duration limits still apply.
 

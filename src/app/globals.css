@@ -63,7 +63,8 @@ footer,
 .login-panel {
   max-width: 360px;
 }
-.password-input {
+.password-input,
+.text-input {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
@@ -71,6 +72,17 @@ footer,
   border-radius: 4px;
   background: white;
   color: var(--ink);
+}
+.contact-fields {
+  margin-bottom: 24px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.contact-fields > .field-help {
+  margin: -2px 0 16px;
+}
+.contact-fields .text-input {
+  margin-bottom: 14px;
 }
 .workspace {
   display: grid;

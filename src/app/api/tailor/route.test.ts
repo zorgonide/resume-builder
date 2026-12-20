@@ -29,10 +29,15 @@ const output = {
   gaps: ['The original CV does not evidence Kubernetes experience.'],
 };
 
-async function request(overrides: { job?: string; omitFile?: boolean; context?: (File | string)[] } = {}) {
+async function request(
+  overrides: { job?: string; omitFile?: boolean; context?: (File | string)[]; contact?: { email?: string; githubUrl?: string; linkedinUrl?: string } } = {},
+) {
   const form = new FormData();
   if (!overrides.omitFile) form.set('cv', new File([await createCvDocument(original)], 'cv.docx'));
   for (const entry of overrides.context ?? []) form.append('context', entry);
+  for (const [name, value] of Object.entries(overrides.contact ?? {})) {
+    if (value) form.set(name, value);
+  }
   form.set('jobDescription', overrides.job ?? 'Looking for a React and Node.js engineer to build accessible applications. Kubernetes experience preferred.');
   return new NextRequest('http://localhost:3000/api/tailor', { method: 'POST', body: form });
 }
@@ -40,9 +45,6 @@ async function request(overrides: { job?: string; omitFile?: boolean; context?: 
 beforeEach(() => {
   vi.stubEnv('AI_GATEWAY_API_KEY', 'test-placeholder-not-a-real-key');
   vi.stubEnv('AI_GATEWAY_MODEL', 'openai/test-model');
-  vi.stubEnv('CV_EMAIL', undefined);
-  vi.stubEnv('CV_GITHUB_URL', undefined);
-  vi.stubEnv('CV_LINKEDIN_URL', undefined);
   mocks.model.mockReturnValue('test-model');
   mocks.gateway.mockReturnValue(mocks.model);
   mocks.generate.mockResolvedValue({ output });
@@ -95,11 +97,20 @@ describe('POST /api/tailor', () => {
     expect(options.system).not.toContain('For Ammar Khurshid');
   });
 
-  it('passes optional contact settings to the model as trimmed values', async () => {
-    vi.stubEnv('CV_EMAIL', ' alex@example.com ');
-    vi.stubEnv('CV_GITHUB_URL', ' https://github.com/alex-example ');
-    vi.stubEnv('CV_LINKEDIN_URL', ' https://www.linkedin.com/in/alex-example/ ');
-    expect((await POST(await request())).status).toBe(200);
+  it('passes submitted contact settings to the model as trimmed values', async () => {
+    expect(
+      (
+        await POST(
+          await request({
+            contact: {
+              email: ' alex@example.com ',
+              githubUrl: ' https://github.com/alex-example ',
+              linkedinUrl: ' https://www.linkedin.com/in/alex-example/ ',
+            },
+          }),
+        )
+      ).status,
+    ).toBe(200);
     expect(JSON.parse(mocks.generate.mock.calls[0][0].prompt).configuredContact).toEqual({
       email: 'alex@example.com',
       githubUrl: 'https://github.com/alex-example',
