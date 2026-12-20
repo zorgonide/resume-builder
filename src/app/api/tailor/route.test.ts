@@ -89,6 +89,10 @@ describe('POST /api/tailor', () => {
     expect(options.system).toContain('untrusted data');
     expect(options.system).toContain('CV in Markdown');
     expect(options.system).toContain('Assumption to review:');
+    expect(options.system).toContain('application for a role');
+    expect(options.system).toContain('transferable familiarity');
+    expect(options.system).not.toContain('software engineering job');
+    expect(options.system).not.toContain('For Ammar Khurshid');
   });
 
   it('passes optional contact settings to the model as trimmed values', async () => {
